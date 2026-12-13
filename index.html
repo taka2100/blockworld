@@ -346,9 +346,11 @@ function renderChest(){const c=chests[chestKey]||{},ch=(o,m)=>Object.keys(o).fil
 function openChest(k){chestKey=k;if(!chests[k])chests[k]={};menuOpen=true;holdA=holdB=false;$('chestP').classList.add('show');renderChest();document.exitPointerLock&&document.exitPointerLock()}
 $('chestP').onclick=e=>{const b=e.target.closest('.cb');if(!b)return;const k=b.dataset.k,c=chests[chestKey];if(b.dataset.m=='in'){c[k]=(c[k]||0)+inv[k];inv[k]=0}else{inv[k]=(inv[k]||0)+c[k];delete c[k]}renderChest();renderBar()};
 $('cclose').onclick=()=>{$('chestP').classList.remove('show');menuOpen=false;lockIfPC();save(true)};
-const enc=t=>'BW1:'+btoa(unescape(encodeURIComponent(t))),dec=c=>{c=c.trim();return c.startsWith('BW1:')?decodeURIComponent(escape(atob(c.slice(4).replace(/\s/g,'')))):c};
-const codeVal=()=>{const v=$('codeIn').value;if(!v.trim())return '';try{const t=dec(v);JSON.parse(t);return t}catch(e){toast('ことばが まちがっているみたい');return ''}};
-$('cbtn').onclick=()=>{const c=enc(body()),o=$('codeOut');o.value=c;const show=()=>{o.hidden=false;o.focus();o.select();toast('文字を 長おしして コピーしてね')};
+const b64=u=>{let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(t)},ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function enc(t){if(window.CompressionStream){const r=new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip')));return 'BW2:'+b64(new Uint8Array(await r.arrayBuffer()))}return 'BW1:'+btoa(unescape(encodeURIComponent(t)))}
+async function dec(c){c=c.trim();if(c.startsWith('BW2:')){const r=new Response(new Blob([ub64(c.slice(4).replace(/\s/g,''))]).stream().pipeThrough(new DecompressionStream('gzip')));return await r.text()}if(c.startsWith('BW1:'))return decodeURIComponent(escape(atob(c.slice(4).replace(/\s/g,''))));return c}
+async function codeVal(){const v=$('codeIn').value.trim();if(!v)return '';try{const t=await dec(v);JSON.parse(t);return t}catch(e){return null}}
+$('cbtn').onclick=async()=>{const c=await enc(body()),o=$('codeOut');o.value=c;const show=()=>{o.hidden=false;o.focus();o.select();toast('文字を 長おしして コピーしてね')};
  try{navigator.clipboard.writeText(c).then(()=>toast('コピーしたよ。メモなどに はりつけてね'),show)}catch(e){show()}};
 $('mbtn').onclick=()=>toggleMenu(true);
 $('mclose').onclick=()=>{toggleMenu(false);lockIfPC()};
@@ -374,7 +376,8 @@ function renderNames(){$('names').innerHTML=`<button class="big" data-k="tsumugi
  $('saveNote').textContent='このiPadの中に 自動で保存されます。ときどき「セーブのことばを コピー」をして、メモに のこしておくと安心です。'}
 renderNames();
 function startGame(){playing=true;$('start').classList.remove('show');dressMe();renderBar();renderHud();camUpdate();lockIfPC()}
-$('names').onclick=e=>{if(!e.target.closest('[data-k]'))return;who='tsumugi';const pasted=codeVal(),src=pasted||ls.get(LK);
+$('names').onclick=async e=>{if(!e.target.closest('[data-k]'))return;who='tsumugi';const pasted=await codeVal(),src=pasted||ls.get(LK);
+ if(pasted===null){toast('ことばが 途中で 切れているみたい。もう一度 コピーしてね');return}
  if(src){try{apply(src)}catch(err){toast('セーブが よめなかった');return}}
  startGame();toast(pasted?'ことばから はじめるよ':src?'つづきから はじめるよ':'木を ほって、もちもので 板をつくろう');lastBody='';save(true)};
 $('sbtn').onclick=()=>save();
