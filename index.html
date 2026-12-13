@@ -71,14 +71,14 @@ button:focus-visible{outline:3px solid #ffe066}
 <div class="row"><button id="zbtn0">ゾンビ：でる</button></div>
 <h2>だれの せかい？</h2><div class="row" id="names"></div>
 <p id="saveNote" style="font-size:14px;margin-top:10px">よみこみ中…</p>
-<details style="margin-top:10px"><summary style="cursor:pointer">セーブのことばを はりつける</summary><textarea id="codeIn" rows="3" style="width:100%;font-size:16px"></textarea><p style="font-size:14px">はりつけたら 名前のボタンを おしてね。その名前のデータが このことばの中身に なります。</p></details></div></div>
+<details style="margin-top:10px"><summary style="cursor:pointer">セーブのことばを はりつける</summary><textarea id="codeIn" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="3" style="width:100%;font-size:16px"></textarea><p style="font-size:14px">はりつけたら 名前のボタンを おしてね。その名前のデータが このことばの中身に なります。</p></details></div></div>
 
 <div id="menu" class="panel"><div class="box">
 <div class="row" style="margin:0;justify-content:space-between"><h1 style="margin:0">もちもの</h1><button id="mclose">とじる</button></div>
 <h2>そうび</h2><div id="equip"></div>
 <h2>つくる</h2><div class="grid" id="recipes"></div>
 <h2>あつめたもの</h2><div class="chips" id="items"></div>
-<div class="row"><button id="zbtn">ゾンビ</button><button id="sbtn">いまセーブ</button><button id="tbtn">セーブして タイトルへ</button><button id="cbtn">セーブのことばを コピー</button></div><textarea id="codeOut" readonly hidden rows="3" style="width:100%;font-size:16px;margin-top:8px"></textarea><div></div></div></div>
+<div class="row"><button id="zbtn">ゾンビ</button><button id="sbtn">いまセーブ</button><button id="tbtn">セーブして タイトルへ</button><button id="cbtn">セーブのことばを コピー</button></div><textarea id="codeOut" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" readonly hidden rows="3" style="width:100%;font-size:16px;margin-top:8px"></textarea><div></div></div></div>
 
 <div id="chestP" class="panel"><div class="box"><div class="row" style="margin:0;justify-content:space-between"><h1 style="margin:0">チェスト</h1><button id="cclose">とじる</button></div><p>おすと ぜんぶ うつるよ</p><h2>チェストの中</h2><div class="chips" id="cIn"></div><h2>もちもの</h2><div class="chips" id="cMine"></div></div></div>
 
@@ -347,8 +347,15 @@ function openChest(k){chestKey=k;if(!chests[k])chests[k]={};menuOpen=true;holdA=
 $('chestP').onclick=e=>{const b=e.target.closest('.cb');if(!b)return;const k=b.dataset.k,c=chests[chestKey];if(b.dataset.m=='in'){c[k]=(c[k]||0)+inv[k];inv[k]=0}else{inv[k]=(inv[k]||0)+c[k];delete c[k]}renderChest();renderBar()};
 $('cclose').onclick=()=>{$('chestP').classList.remove('show');menuOpen=false;lockIfPC();save(true)};
 const b64=u=>{let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(t)},ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-async function enc(t){if(window.CompressionStream){const r=new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip')));return 'BW2:'+b64(new Uint8Array(await r.arrayBuffer()))}return 'BW1:'+btoa(unescape(encodeURIComponent(t)))}
-async function dec(c){c=c.trim();if(c.startsWith('BW2:')){const r=new Response(new Blob([ub64(c.slice(4).replace(/\s/g,''))]).stream().pipeThrough(new DecompressionStream('gzip')));return await r.text()}if(c.startsWith('BW1:'))return decodeURIComponent(escape(atob(c.slice(4).replace(/\s/g,''))));return c}
+const A32='abcdefghijklmnopqrstuvwxyz234567';
+const e32=u=>{let o='',v=0,n=0;for(const x of u){v=(v<<8)|x;n+=8;while(n>=5){o+=A32[(v>>>(n-5))&31];n-=5}v&=(1<<n)-1}if(n>0)o+=A32[(v<<(5-n))&31];return o};
+const d32=t=>{const o=[];let v=0,n=0;for(const ch of t){const i=A32.indexOf(ch);if(i<0)continue;v=(v<<5)|i;n+=5;if(n>=8){o.push((v>>>(n-8))&255);n-=8}v&=(1<<n)-1}return new Uint8Array(o)};
+const gz=(u,d)=>new Response(new Blob([u]).stream().pipeThrough(d?new DecompressionStream('gzip'):new CompressionStream('gzip')));
+async function enc(t){if(window.CompressionStream)return 'bw3:'+e32(new Uint8Array(await gz(t).arrayBuffer()));return 'BW1:'+btoa(unescape(encodeURIComponent(t)))}
+async function dec(c){c=c.trim();const l=c.toLowerCase();
+ if(l.startsWith('bw3:'))return await gz(d32(l.slice(4)),1).text();
+ if(l.startsWith('bw2:'))return await gz(ub64(c.slice(4).replace(/\s/g,'')),1).text();
+ if(l.startsWith('bw1:'))return decodeURIComponent(escape(atob(c.slice(4).replace(/\s/g,''))));return c}
 async function codeVal(){const v=$('codeIn').value.trim();if(!v)return '';try{const t=await dec(v);JSON.parse(t);return t}catch(e){return null}}
 $('cbtn').onclick=async()=>{const c=await enc(body()),o=$('codeOut');o.value=c;const show=()=>{o.hidden=false;o.focus();o.select();toast('文字を 長おしして コピーしてね')};
  try{navigator.clipboard.writeText(c).then(()=>toast('コピーしたよ。メモなどに はりつけてね'),show)}catch(e){show()}};
